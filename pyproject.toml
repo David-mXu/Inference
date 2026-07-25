@@ -9,3 +9,9 @@ dependencies = [
     "torch>=2.13.0",
     "transformers>=5.14.1",
 ]
+
+[tool.uv]
+# The system python lacks Python.h, which Triton needs to JIT-compile its
+# CUDA driver shim on first kernel launch. Force uv's own managed CPython
+# (which bundles headers) instead of picking up /usr/bin/python3.12.
+python-preference = "only-managed"
