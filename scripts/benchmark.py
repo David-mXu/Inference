@@ -20,11 +20,25 @@ def main():
     parser.add_argument("--dtype", default="float16", choices=["float16", "bfloat16", "float32"])
     args = parser.parse_args()
 
+    args.prompt = [
+    "Explain KV cache in one paragraph.",
+    "What is quantization?",
+    "How do transformers work?"
+    ]
+
     dtype = getattr(torch, args.dtype)
 
     print(f"Loading {args.model} in {args.dtype}...")
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=dtype, device_map="cuda")
+    
+    # Check if model is AWQ (quantized)
+    if "awq" in args.model.lower():
+        print("Detected AWQ model, loading without torch_dtype...")
+        model = AutoModelForCausalLM.from_pretrained(args.model, device_map="cuda")
+    else:
+        print(f"Loading with torch_dtype={args.dtype}...")
+        model = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype, device_map="cuda")
+
     model.eval()
 
     n_params = sum(p.numel() for p in model.parameters())
@@ -36,26 +50,38 @@ def main():
     torch.cuda.synchronize()
 
     torch.cuda.reset_peak_memory_stats()
-    weight_mem_gb = torch.cuda.memory_allocated() / 1e9
+    weight_mem_gb = torch.cuda.memory_allocated() / 1e9 # 1e9 turns bytes to GB
 
-    messages = [{"role": "user", "content": args.prompt}]
-    inputs = tokenizer.apply_chat_template(
-        messages, add_generation_prompt=True, return_tensors="pt", return_dict=True
-    ).to("cuda")
-    input_ids = inputs["input_ids"]
-    prompt_len = input_ids.shape[1]
+    messages_list = [[{"role": "user", "content": prompt}]
+                        for prompt in args.prompt 
+                    ]
+    input_ids_list = [] 
+    for messages in messages_list:
+        inputs = tokenizer.apply_chat_template(
+        messages, add_generation_prompt=True, return_tensors="pt", return_dict=True).to("cuda")
+        input_ids_list.append(inputs["input_ids"])
+
+
+    # Pad all to the same length and stack into a batch
+    max_len = max(ids.shape[1] for ids in input_ids_list)
+    input_ids_batch = torch.cat([
+        torch.nn.functional.pad(ids, (0, max_len - ids.shape[1]))
+        for ids in input_ids_list
+    ], dim=0)
+     
+    prompt_len = input_ids_batch.shape[1]
 
     # --- Prefill: one forward pass over the whole prompt ---
     torch.cuda.synchronize()
     t0 = time.perf_counter()
     with torch.no_grad():
-        out = model(input_ids, use_cache=True)
+        out = model(input_ids_batch, use_cache=True) # out results in a logit and k/v
     torch.cuda.synchronize()
     prefill_time = time.perf_counter() - t0
 
-    past_key_values = out.past_key_values
-    cur_token = torch.argmax(out.logits[:, -1, :], dim=-1, keepdim=True)
-    generated = [cur_token.item()]
+    past_key_values = out.past_key_values # save KV cache
+    cur_token = torch.argmax(out.logits[:, -1, :], dim=-1, keepdim=True) # stores next token ID
+    generated = [cur_token.item()]  # adds token ID to list (to eventually spit out)
 
     # --- Decode: one token at a time, reusing the KV cache ---
     decode_times = []
@@ -73,7 +99,7 @@ def main():
         if cur_token.item() == tokenizer.eos_token_id:
             break
 
-    peak_mem_gb = torch.cuda.max_memory_allocated() / 1e9
+    peak_mem_gb = torch.cuda.max_memory_allocated() / 1e9 
     text = tokenizer.decode(generated, skip_special_tokens=True)
     avg_decode = sum(decode_times) / len(decode_times)
 
