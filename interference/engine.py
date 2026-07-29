@@ -14,7 +14,13 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 
 def load(model_name, dtype="float16"):
-    """Load model + tokenizer. AWQ checkpoints carry their own dtype."""
+    """
+    Load model + tokenizer by raw repo id.
+
+    Kept for benchmark.py, which is the standalone teaching script. The sweep
+    goes through models.load() instead, which handles quantization backends
+    and reports weight memory.
+    """
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     if "awq" in model_name.lower():
         model = AutoModelForCausalLM.from_pretrained(model_name, device_map="cuda")
