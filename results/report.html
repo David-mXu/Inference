@@ -1,0 +1,64 @@
+<title>Inference sweep report</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--muted:#666;--line:#e3e3e3;--card:#fafafa;--accent:#4c78a8}
+@media (prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e8e8e8;--muted:#9aa0a6;--line:#2c3036;--card:#1c1f23;--accent:#7aa9d6}}
+:root[data-theme="dark"]{--bg:#15171a;--fg:#e8e8e8;--muted:#9aa0a6;--line:#2c3036;--card:#1c1f23;--accent:#7aa9d6}
+:root[data-theme="light"]{--bg:#fff;--fg:#1a1a1a;--muted:#666;--line:#e3e3e3;--card:#fafafa;--accent:#4c78a8}
+*{box-sizing:border-box}
+body{margin:0;padding:2.5rem 1.25rem 4rem;background:var(--bg);color:var(--fg);
+ font:15px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:hidden}
+main{max-width:1080px;margin:0 auto}
+h1{font-size:1.7rem;margin:0 0 .3rem}
+h2{font-size:1.15rem;margin:2.5rem 0 .75rem;padding-bottom:.35rem;border-bottom:1px solid var(--line)}
+.sub{color:var(--muted);margin:0 0 1.5rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.25rem}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem}
+figcaption{font-weight:600;font-size:.92rem;margin-bottom:.5rem}
+.chart svg{width:100%;height:auto;display:block}
+.grid-line,.grid{stroke:var(--line)}
+svg .grid{stroke:var(--line);stroke-width:1}
+svg .tick{fill:var(--muted);font-size:11px}
+svg .axis{fill:var(--muted);font-size:11px}
+.legend{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:.6rem;font-size:.82rem;color:var(--muted)}
+.key{display:flex;align-items:center;gap:.35rem}
+.key i{width:11px;height:11px;border-radius:2px;display:inline-block}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:.86rem;font-variant-numeric:tabular-nums}
+th,td{padding:.5rem .7rem;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+thead th{background:var(--card);font-weight:600;position:sticky;top:0}
+tbody tr:last-child td{border-bottom:none}
+ul{padding-left:1.2rem}li{margin:.3rem 0}
+.note{background:var(--card);border-left:3px solid var(--accent);padding:.8rem 1rem;border-radius:0 8px 8px 0;color:var(--muted);font-size:.9rem}
+.empty{color:var(--muted);font-size:.85rem;padding:2rem;text-align:center}
+</style>
+<main>
+<h1>Inference sweep report</h1>
+<p class="sub">6 cells across 3 model(s) &middot;
+workload: chat &middot;
+run(s): 20260729T162412</p>
+
+<h2>What stands out</h2>
+<ul><li><b>qwen1.5b</b>: throughput scales <b>2.01x</b> from bs=1 to bs=4.</li><li><b>qwen1.5b-awq</b>: throughput scales <b>3.26x</b> from bs=1 to bs=4.</li><li><b>qwen1.5b-nf4</b>: throughput scales <b>3.14x</b> from bs=1 to bs=4.</li><li>Weight memory ranges 1.16 GB (<b>qwen1.5b-awq</b>) to 3.10 GB (<b>qwen1.5b</b>) — 63% saved.</li></ul>
+
+
+<h2>Charts</h2>
+<div class="grid"><figure><figcaption>Throughput vs batch size</figcaption><div class="chart"><svg viewBox="0 0 560 300" role="img" aria-label="Throughput vs batch size"><line class="grid" x1="62" y1="258.0" x2="544" y2="258.0"/><text class="tick" x="54" y="262.0" text-anchor="end">0</text><line class="grid" x1="62" y1="197.5" x2="544" y2="197.5"/><text class="tick" x="54" y="201.5" text-anchor="end">30</text><line class="grid" x1="62" y1="137.0" x2="544" y2="137.0"/><text class="tick" x="54" y="141.0" text-anchor="end">61</text><line class="grid" x1="62" y1="76.5" x2="544" y2="76.5"/><text class="tick" x="54" y="80.5" text-anchor="end">91</text><line class="grid" x1="62" y1="16.0" x2="544" y2="16.0"/><text class="tick" x="54" y="20.0" text-anchor="end">122</text><text class="tick" x="62.0" y="276" text-anchor="middle">1</text><text class="tick" x="544.0" y="276" text-anchor="middle">4</text><text class="axis" x="311" y="294" text-anchor="middle">batch size</text><text class="axis" transform="translate(14,150) rotate(-90)" text-anchor="middle">tokens/sec</text><path d="M62.0,177.2 L544.0,95.7" fill="none" stroke="#4c78a8" stroke-width="2.5"/><circle cx="62.0" cy="177.2" r="3.5" fill="#4c78a8"><title>qwen1.5b bs=1: 40.7</title></circle><circle cx="544.0" cy="95.7" r="3.5" fill="#4c78a8"><title>qwen1.5b bs=4: 81.8</title></circle><path d="M62.0,191.7 L544.0,41.9" fill="none" stroke="#f58518" stroke-width="2.5"/><circle cx="62.0" cy="191.7" r="3.5" fill="#f58518"><title>qwen1.5b-awq bs=1: 33.4</title></circle><circle cx="544.0" cy="41.9" r="3.5" fill="#f58518"><title>qwen1.5b-awq bs=4: 108.9</title></circle><path d="M62.0,209.6 L544.0,106.0" fill="none" stroke="#54a24b" stroke-width="2.5"/><circle cx="62.0" cy="209.6" r="3.5" fill="#54a24b"><title>qwen1.5b-nf4 bs=1: 24.4</title></circle><circle cx="544.0" cy="106.0" r="3.5" fill="#54a24b"><title>qwen1.5b-nf4 bs=4: 76.6</title></circle></svg></div><div class="legend"><span class="key"><i style="background:#4c78a8"></i>qwen1.5b</span><span class="key"><i style="background:#f58518"></i>qwen1.5b-awq</span><span class="key"><i style="background:#54a24b"></i>qwen1.5b-nf4</span></div></figure><figure><figcaption>p95 latency vs batch size</figcaption><div class="chart"><svg viewBox="0 0 560 300" role="img" aria-label="p95 latency vs batch size"><line class="grid" x1="62" y1="258.0" x2="544" y2="258.0"/><text class="tick" x="54" y="262.0" text-anchor="end">0</text><line class="grid" x1="62" y1="197.5" x2="544" y2="197.5"/><text class="tick" x="54" y="201.5" text-anchor="end">5</text><line class="grid" x1="62" y1="137.0" x2="544" y2="137.0"/><text class="tick" x="54" y="141.0" text-anchor="end">11</text><line class="grid" x1="62" y1="76.5" x2="544" y2="76.5"/><text class="tick" x="54" y="80.5" text-anchor="end">16</text><line class="grid" x1="62" y1="16.0" x2="544" y2="16.0"/><text class="tick" x="54" y="20.0" text-anchor="end">21</text><text class="tick" x="62.0" y="276" text-anchor="middle">1</text><text class="tick" x="544.0" y="276" text-anchor="middle">4</text><text class="axis" x="311" y="294" text-anchor="middle">batch size</text><text class="axis" transform="translate(14,150) rotate(-90)" text-anchor="middle">seconds</text><path d="M62.0,129.0 L544.0,193.8" fill="none" stroke="#4c78a8" stroke-width="2.5"/><circle cx="62.0" cy="129.0" r="3.5" fill="#4c78a8"><title>qwen1.5b bs=1: 11.37</title></circle><circle cx="544.0" cy="193.8" r="3.5" fill="#4c78a8"><title>qwen1.5b bs=4: 5.663</title></circle><path d="M62.0,100.0 L544.0,209.6" fill="none" stroke="#f58518" stroke-width="2.5"/><circle cx="62.0" cy="100.0" r="3.5" fill="#f58518"><title>qwen1.5b-awq bs=1: 13.93</title></circle><circle cx="544.0" cy="209.6" r="3.5" fill="#f58518"><title>qwen1.5b-awq bs=4: 4.271</title></circle><path d="M62.0,41.9 L544.0,189.3" fill="none" stroke="#54a24b" stroke-width="2.5"/><circle cx="62.0" cy="41.9" r="3.5" fill="#54a24b"><title>qwen1.5b-nf4 bs=1: 19.05</title></circle><circle cx="544.0" cy="189.3" r="3.5" fill="#54a24b"><title>qwen1.5b-nf4 bs=4: 6.054</title></circle></svg></div><div class="legend"><span class="key"><i style="background:#4c78a8"></i>qwen1.5b</span><span class="key"><i style="background:#f58518"></i>qwen1.5b-awq</span><span class="key"><i style="background:#54a24b"></i>qwen1.5b-nf4</span></div></figure><figure><figcaption>Peak VRAM vs batch size</figcaption><div class="chart"><svg viewBox="0 0 560 300" role="img" aria-label="Peak VRAM vs batch size"><line class="grid" x1="62" y1="258.0" x2="544" y2="258.0"/><text class="tick" x="54" y="262.0" text-anchor="end">0.00</text><line class="grid" x1="62" y1="197.5" x2="544" y2="197.5"/><text class="tick" x="54" y="201.5" text-anchor="end">0.88</text><line class="grid" x1="62" y1="137.0" x2="544" y2="137.0"/><text class="tick" x="54" y="141.0" text-anchor="end">1.76</text><line class="grid" x1="62" y1="76.5" x2="544" y2="76.5"/><text class="tick" x="54" y="80.5" text-anchor="end">2.65</text><line class="grid" x1="62" y1="16.0" x2="544" y2="16.0"/><text class="tick" x="54" y="20.0" text-anchor="end">3.53</text><text class="tick" x="62.0" y="276" text-anchor="middle">1</text><text class="tick" x="544.0" y="276" text-anchor="middle">4</text><text class="axis" x="311" y="294" text-anchor="middle">batch size</text><text class="axis" transform="translate(14,150) rotate(-90)" text-anchor="middle">GB</text><path d="M62.0,44.7 L544.0,41.9" fill="none" stroke="#4c78a8" stroke-width="2.5"/><circle cx="62.0" cy="44.7" r="3.5" fill="#4c78a8"><title>qwen1.5b bs=1: 3.11</title></circle><circle cx="544.0" cy="41.9" r="3.5" fill="#4c78a8"><title>qwen1.5b bs=4: 3.15</title></circle><path d="M62.0,177.1 L544.0,174.3" fill="none" stroke="#f58518" stroke-width="2.5"/><circle cx="62.0" cy="177.1" r="3.5" fill="#f58518"><title>qwen1.5b-awq bs=1: 1.18</title></circle><circle cx="544.0" cy="174.3" r="3.5" fill="#f58518"><title>qwen1.5b-awq bs=4: 1.22</title></circle><path d="M62.0,177.1 L544.0,174.3" fill="none" stroke="#54a24b" stroke-width="2.5"/><circle cx="62.0" cy="177.1" r="3.5" fill="#54a24b"><title>qwen1.5b-nf4 bs=1: 1.18</title></circle><circle cx="544.0" cy="174.3" r="3.5" fill="#54a24b"><title>qwen1.5b-nf4 bs=4: 1.22</title></circle></svg></div><div class="legend"><span class="key"><i style="background:#4c78a8"></i>qwen1.5b</span><span class="key"><i style="background:#f58518"></i>qwen1.5b-awq</span><span class="key"><i style="background:#54a24b"></i>qwen1.5b-nf4</span></div></figure></div>
+
+<h2>All results</h2>
+<div class="scroll"><table><thead><tr><th>model</th><th>quant</th><th>bs</th><th>tok/s</th><th>acc</th><th>p50 s</th><th>p95 s</th><th>max s</th><th>wait p95</th><th>TTFT ms</th><th>GPU util</th><th>peak GB</th></tr></thead><tbody><tr><td>qwen1.5b</td><td>none</td><td>1</td><td>40.7</td><td>–</td><td>6.767</td><td>11.372</td><td>11.372</td><td>9.841</td><td>5095.1</td><td>100%</td><td>3.11</td></tr><tr><td>qwen1.5b</td><td>none</td><td>4</td><td>81.8</td><td>–</td><td>5.663</td><td>5.663</td><td>5.663</td><td>3.267</td><td>1723.6</td><td>100%</td><td>3.15</td></tr><tr><td>qwen1.5b-awq</td><td>awq</td><td>1</td><td>33.4</td><td>–</td><td>8.4</td><td>13.928</td><td>13.928</td><td>12.099</td><td>6114.1</td><td>100%</td><td>1.18</td></tr><tr><td>qwen1.5b-awq</td><td>awq</td><td>4</td><td>108.9</td><td>–</td><td>4.271</td><td>4.271</td><td>4.271</td><td>2.127</td><td>1113</td><td>100%</td><td>1.22</td></tr><tr><td>qwen1.5b-nf4</td><td>nf4</td><td>1</td><td>24.4</td><td>–</td><td>11.022</td><td>19.051</td><td>19.051</td><td>16.551</td><td>8216.8</td><td>100%</td><td>1.18</td></tr><tr><td>qwen1.5b-nf4</td><td>nf4</td><td>4</td><td>76.6</td><td>–</td><td>6.054</td><td>6.054</td><td>6.054</td><td>3.052</td><td>1626</td><td>100%</td><td>1.22</td></tr></tbody></table></div>
+
+<h2>How to read this</h2>
+<ul>
+<li><b>tok/s</b> is whole-run throughput: every generated token divided by the makespan,
+including time the GPU sat idle waiting for arrivals.</li>
+<li><b>Latency</b> is measured from each request's own arrival, so it includes queueing
+delay — not just the time its batch took to execute.</li>
+<li><b>wait p95</b> isolates that queueing delay. Under burst arrivals with small batches
+it dominates; that is head-of-line blocking.</li>
+<li><b>GPU util</b> is busy time over makespan. Below 100% means the scheduler ran dry
+waiting for requests to arrive.</li>
+<li><b>peak GB</b> includes weights plus KV cache plus activations; <b>weights GB</b> in
+the table isolates the weights alone.</li>
+</ul>
+</main>

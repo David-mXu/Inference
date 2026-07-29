@@ -2,7 +2,7 @@
 The one command: sweep models x batch sizes, reporting speed, memory AND
 accuracy for every cell.
 
-    uv run scripts/sweep.py --models qwen1.5b,qwen1.5b-awq --batch-sizes 1,2,4,8 \
+    uv run benchmarks/sweep.py --models qwen1.5b,qwen1.5b-awq --batch-sizes 1,2,4,8 \
         --workload gsm8k --n 100
 
 Why accuracy belongs in a batch-size sweep at all: greedy decoding is
@@ -15,7 +15,7 @@ batch sizes — that is the batch-invariance problem real engines fight, and
 this sweep is set up to show it rather than assume it away.
 
 Results append to results/runs.csv (tidy, one row per cell). Run
-`uv run scripts/report.py` afterwards for the HTML writeup.
+`uv run benchmarks/report.py` afterwards for the HTML writeup.
 """
 import argparse
 import csv
@@ -29,10 +29,8 @@ from datetime import datetime, timezone
 
 import torch
 
-import models
-import scheduler
-import workloads
-from engine import encode
+from interference import models, scheduler, workloads
+from interference.engine import encode
 
 # Worker processes emit result rows on stdout behind this marker; every other
 # line is passed through so progress still streams live to the terminal.
@@ -134,7 +132,7 @@ def main():
                             if k not in ("worker_model",)}, "rows": rows}, f, indent=2)
 
     print(f"\nWrote {len(rows)} rows to {args.out} (run_id {run_id})")
-    print("Run `uv run scripts/report.py` to build the HTML report.")
+    print("Run `uv run benchmarks/report.py` to build the HTML report.")
 
 
 def _persist(rows, writer, out):
@@ -163,9 +161,11 @@ def _run_worker(name, args):
     if args.n is not None:
         argv += ["--n", str(args.n)]
 
+    # No cwd juggling needed: `interference` is an installed package, so the
+    # child resolves its imports the same way from anywhere.
     rows = []
-    proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=None, text=True,
-                            bufsize=1, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=None,
+                            text=True, bufsize=1)
     for line in proc.stdout:
         if line.startswith(ROW_MARKER):
             rows.append(json.loads(line[len(ROW_MARKER):]))

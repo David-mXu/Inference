@@ -26,7 +26,7 @@ wall-clock idling, and runs stay reproducible.
 import random
 from dataclasses import dataclass, field
 
-from engine import run_batch
+from interference.engine import run_batch
 
 
 @dataclass

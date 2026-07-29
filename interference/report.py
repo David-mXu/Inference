@@ -5,10 +5,8 @@ Charts are hand-rolled inline SVG rather than matplotlib: no extra
 dependency, no binary files in git, and the output is a single file you can
 mail to someone or publish as-is. Styled for both light and dark.
 
-    uv run scripts/report.py                 # all runs
-    uv run scripts/report.py --run-id <id>   # just one sweep
+This module is the library half; the CLI lives in `benchmarks/report.py`.
 """
-import argparse
 import csv
 import html
 import os
@@ -246,23 +244,14 @@ the table isolates the weights alone.</li>
 </main>"""
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--csv", default="results/runs.csv")
-    p.add_argument("--run-id", default=None, help="limit to one sweep")
-    p.add_argument("--out", default="results/report.html")
-    args = p.parse_args()
-
-    if not os.path.exists(args.csv):
-        raise SystemExit(f"{args.csv} not found — run scripts/sweep.py first.")
-    rows = load_rows(args.csv, args.run_id)
+def write_report(csv_path, out_path, run_id=None):
+    """Read results, build the page, write it. Returns (path, n_cells)."""
+    if not os.path.exists(csv_path):
+        raise SystemExit(f"{csv_path} not found — run benchmarks/sweep.py first.")
+    rows = load_rows(csv_path, run_id)
     if not rows:
         raise SystemExit("No rows to report.")
-
-    with open(args.out, "w") as f:
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    with open(out_path, "w") as f:
         f.write(build_html(rows))
-    print(f"Wrote {args.out} ({len(rows)} cells, {os.path.getsize(args.out) / 1024:.0f} KB)")
-
-
-if __name__ == "__main__":
-    main()
+    return out_path, len(rows)
