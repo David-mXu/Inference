@@ -1,0 +1,2 @@
+model,dtype,n,accuracy,correct,unparseable,peak_mem_gb,wall_s
+Qwen/Qwen2.5-1.5B-Instruct,float16,8,0.625,5,0,3.33,17.7
