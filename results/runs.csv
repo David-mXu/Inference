@@ -1,7 +1,5 @@
 run_id,timestamp,model,repo,quant,batch_size,policy,workload,n,arrival_rate,accuracy,unparseable,throughput_tok_s,ttft_p50_ms,lat_p50_s,lat_p95_s,lat_max_s,wait_p95_s,gpu_util,peak_mem_gb,weights_mem_gb,max_new_tokens
-20260729T162412,2026-07-29T16:24:33+00:00,qwen1.5b,Qwen/Qwen2.5-1.5B-Instruct,none,1,static,chat,8,0.0,,,40.7,5095.1,6.767,11.372,11.372,9.841,1.0,3.11,3.1,64
-20260729T162412,2026-07-29T16:24:38+00:00,qwen1.5b,Qwen/Qwen2.5-1.5B-Instruct,none,4,static,chat,8,0.0,,,81.8,1723.6,5.663,5.663,5.663,3.267,1.0,3.15,3.1,64
-20260729T162412,2026-07-29T16:25:04+00:00,qwen1.5b-awq,Qwen/Qwen2.5-1.5B-Instruct-AWQ,awq,1,static,chat,8,0.0,,,33.4,6114.1,8.4,13.928,13.928,12.099,1.0,1.18,1.16,64
-20260729T162412,2026-07-29T16:25:09+00:00,qwen1.5b-awq,Qwen/Qwen2.5-1.5B-Instruct-AWQ,awq,4,static,chat,8,0.0,,,108.9,1113.0,4.271,4.271,4.271,2.127,1.0,1.22,1.16,64
-20260729T162412,2026-07-29T16:25:39+00:00,qwen1.5b-nf4,Qwen/Qwen2.5-1.5B-Instruct,nf4,1,static,chat,8,0.0,,,24.4,8216.8,11.022,19.051,19.051,16.551,1.0,1.18,1.16,64
-20260729T162412,2026-07-29T16:25:45+00:00,qwen1.5b-nf4,Qwen/Qwen2.5-1.5B-Instruct,nf4,4,static,chat,8,0.0,,,76.6,1626.0,6.054,6.054,6.054,3.052,1.0,1.22,1.16,64
+20260729T175218,2026-07-29T17:52:38+00:00,qwen1.5b,Qwen/Qwen2.5-1.5B-Instruct,none,1,static,chat,8,0.0,,,33.9,5167.8,6.767,10.349,10.349,9.239,1.0,3.11,3.1,48
+20260729T175218,2026-07-29T17:52:40+00:00,qwen1.5b,Qwen/Qwen2.5-1.5B-Instruct,none,4,static,chat,8,0.0,,,127.5,753.4,2.753,2.753,2.753,1.388,1.0,3.15,3.1,48
+20260729T175218,2026-07-29T17:55:39+00:00,qwen1.5b-awq,Qwen/Qwen2.5-1.5B-Instruct-AWQ,awq,1,static,chat,8,0.0,,,35.3,4598.2,6.143,10.002,10.002,8.78,1.0,1.18,1.16,48
+20260729T175218,2026-07-29T17:55:42+00:00,qwen1.5b-awq,Qwen/Qwen2.5-1.5B-Instruct-AWQ,awq,4,static,chat,8,0.0,,,118.3,794.1,2.975,2.975,2.975,1.492,1.0,1.22,1.16,48

@@ -29,8 +29,8 @@ from datetime import datetime, timezone
 
 import torch
 
-from interference import models, scheduler, workloads
-from interference.engine import encode
+from inference import models, scheduler, workloads
+from inference.engine import encode
 
 # Worker processes emit result rows on stdout behind this marker; every other
 # line is passed through so progress still streams live to the terminal.
@@ -161,7 +161,7 @@ def _run_worker(name, args):
     if args.n is not None:
         argv += ["--n", str(args.n)]
 
-    # No cwd juggling needed: `interference` is an installed package, so the
+    # No cwd juggling needed: `inference` is an installed package, so the
     # child resolves its imports the same way from anywhere.
     rows = []
     proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=None,

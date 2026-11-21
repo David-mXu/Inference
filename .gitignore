@@ -5,3 +5,6 @@ __pycache__/
 .env
 *.deb
 .claude/
+
+# Large profiler traces (regenerate with benchmarks/v2_profiler.py)
+results/v2_profile_*.json

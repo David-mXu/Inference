@@ -7,7 +7,7 @@ Build the HTML report from accumulated sweep results.
 import argparse
 import os
 
-from interference.report import write_report
+from inference.report import write_report
 
 
 def main():
