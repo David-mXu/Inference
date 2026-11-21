@@ -26,7 +26,7 @@ wall-clock idling, and runs stay reproducible.
 import random
 from dataclasses import dataclass, field
 
-from interference.engine import run_batch
+from inference.engine import run_batch
 
 
 @dataclass
@@ -71,6 +71,35 @@ class StaticBatching(BatchPolicy):
 
     name = "static"
 
+    def form_batch(self, ready, kv_budget_tokens, max_batch_size, max_new_tokens=0.1):
+        batch, budget = [], kv_budget_tokens
+        for req in ready:
+            if len(batch) >= max_batch_size:
+                break
+            # Worst-case footprint: the whole prompt plus everything it may generate.
+            need = req.prompt_len + max_new_tokens # estimate memory required to run
+            if need > budget:
+                # Does not fit alongside what we already admitted; it waits.
+                # (If the batch is empty, the request is bigger than the whole
+                # budget and would OOM — surface that rather than hang.)
+                if not batch:
+                    raise RuntimeError(
+                        f"request {req.id} needs {need} KV tokens but the budget is "
+                        f"{kv_budget_tokens}. Raise --kv-budget-frac or lower "
+                        f"--max-new-tokens."
+                    )
+                break
+            batch.append(req)
+            budget -= need
+        return batch
+
+class DynamicBatching(BatchPolicy):
+
+    name = "dynamic"
+
+    def __init__(self, max_wait_time=0.05):
+        self.max_wait_time = max_wait_time
+
     def form_batch(self, ready, kv_budget_tokens, max_batch_size, max_new_tokens):
         batch, budget = [], kv_budget_tokens
         for req in ready:
@@ -96,8 +125,9 @@ class StaticBatching(BatchPolicy):
 
 class ContinuousBatching(BatchPolicy):
     """
-    NOT IMPLEMENTED — this one is yours. It is the highest-value code in the
-    project and the thing that makes Phase 2's scheduler reading click.
+    NOT IMPLEMENTED — this one is yours (after completing Drill 11 & Drill 12).
+    It is the highest-value code in the project and the thing that makes
+    Phase 2's scheduler reading click.
 
     The contract:
       * Decode step by step as usual, but after each step find rows that hit
@@ -121,10 +151,10 @@ class ContinuousBatching(BatchPolicy):
     name = "continuous"
 
     def form_batch(self, ready, kv_budget_tokens, max_batch_size, max_new_tokens):
-        raise NotImplementedError(
-            "ContinuousBatching is left for you to implement — see the docstring."
-        )
+        raise NotImplementedError("TODO (Pillar 3): Implement after Drill 12 toy scheduler")
 
+    def step(self, batch, queue, finished, tick):
+        raise NotImplementedError("TODO (Pillar 3): Implement step-by-step eviction & admission")
 
 @dataclass
 class RunStats:

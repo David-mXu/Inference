@@ -1,5 +1,5 @@
 """
-Interference: measuring LLM inference trade-offs on one 8GB laptop GPU.
+Inference: measuring LLM inference trade-offs on one 8GB laptop GPU.
 
 This package is the reusable library — the prefill/decode loop, model
 registry, workloads, scheduler and report builder. Things you actually run

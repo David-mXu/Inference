@@ -50,6 +50,7 @@ REGISTRY = {
 }
 
 
+
 def resolve(name):
     """Short registry name, or a raw HF repo id (quant inferred from the id)."""
     if name in REGISTRY:

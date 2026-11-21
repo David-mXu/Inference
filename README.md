@@ -1,4 +1,4 @@
-# Interference
+# Inference
 
 Measuring LLM inference trade-offs on a single 8GB laptop GPU (RTX 4070 Laptop, WSL2).
 
@@ -9,7 +9,7 @@ those are exactly the things a serving engine manages and hides.
 ## Quick start
 
 ```bash
-uv sync    # once — installs deps and the `interference` package itself
+uv sync    # once — installs deps and the `inference` package itself
 
 # one command: sweep models x batch sizes, report speed + memory + accuracy
 uv run benchmarks/sweep.py --models qwen1.5b --batch-sizes 1,2,4,8 --workload chat
@@ -31,7 +31,7 @@ Split by role, not by learning phase: comparing a serving engine against this
 baseline has to reuse the same workloads, grading and report generator, so the
 library/entry-point boundary is the one that actually matters.
 
-`interference/` — the reusable library:
+`inference/` — the reusable library:
 
 | File | What it does |
 |---|---|
@@ -71,7 +71,6 @@ Two independent axes, answering different questions:
 
 ## Not done yet
 
-`ContinuousBatching` in `interference/scheduler.py` is a documented stub. Static batching holds
-every row until the slowest finishes; continuous batching evicts finished rows mid-decode and
-admits queued requests into the freed slots. Implementing it against the existing
-`BatchPolicy` interface is the next milestone.
+v1's `ContinuousBatching` stub in `inference/scheduler.py` will not be finished on HF caches.
+Continuous batching now lives in **engine v2** (`inference/v2/`), which owns the forward pass
+and KV layout. v1 stays as the StaticBatching baseline. See [`inference/v2/README.md`](inference/v2/README.md).
