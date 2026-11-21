@@ -56,7 +56,7 @@ class RMSNorm(nn.Module):
     input dtype *before* multiplying by weight. In bf16 this matters a lot.
     """
 
-    def __init__(self, dim: int, eps: float = 1e-6):
+    def __init__(self, dim: int, eps: float = 1e-6): # dim = dim to be normalized
         super().__init__()
         self.weight = nn.Parameter(torch.ones(dim))  # name fixed by the checkpoint
         self.eps = eps
@@ -92,12 +92,12 @@ class RotaryEmbedding(nn.Module):
     def forward(self, position_ids: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
 
         angles = position_ids[..., None].float() * self.inv_freq
-        angles = torch.cat([angles, angles], dim=-1)
+        angles = torch.cat([angles, angles], dim=-1) # dupes the angles
         
         return angles.cos(), angles.sin()
 
 def rotate_half(x: torch.Tensor) -> torch.Tensor:
-    """Split the last dim into halves (x1, x2) and return cat(-x2, x1)."""
+    """Split the last dim into halves (x1, x2) and return cat(-x2, x1).""" # splits the angles again
     half = x.shape[-1] // 2
     x1 = x[..., :half]
     x2 = x[..., half:]
@@ -113,6 +113,7 @@ def apply_rope(
     x_rot = x * cos + rotate_half(x) * sin  -- cos/sin need a head axis to broadcast.
     Return (q_rot, k_rot) in q's dtype.
     """            
+    # transforming cos/sin -> B 1 T D
     cos = cos[:,None,:,:]
     sin = sin.unsqueeze(1)
     q_rot = q * cos + rotate_half(q) * sin
@@ -160,7 +161,46 @@ class Attention(nn.Module):
 
     def __init__(self, cfg: Qwen3Config):
         super().__init__()
-        raise NotImplementedError("1d Attention.__init__")
+        
+        self.head_dim = cfg.head_dim 
+        self.num_attention_heads = cfg.num_attention_heads
+        self.num_key_value_heads = cfg.num_key_value_heads
+        self.num_kv_groups = cfg.num_kv_groups
+
+        self.q_proj = nn.Linear(
+            cfg.hidden_size,
+            cfg.num_attention_heads * cfg.head_dim,                                                                                         
+            bias=False,
+        )
+
+        self.k_proj = nn.Linear(
+            cfg.hidden_size,
+            cfg.num_key_value_heads * cfg.head_dim,
+            bias=False,
+        )
+
+        self.v_proj = nn.Linear(
+            cfg.hidden_size,
+            cfg.num_key_value_heads * cfg.head_dim,
+            bias=False,
+        )
+
+        self.o_proj = nn.Linear(
+            cfg.num_attention_heads * cfg.head_dim,
+            cfg.hidden_size,
+            bias=False,
+        )
+
+        self.q_norm = RMSNorm(
+            cfg.head_dim,
+            cfg.rms_norm_eps,
+        )
+
+        self.k_norm = RMSNorm(
+            cfg.head_dim,
+            cfg.rms_norm_eps,
+        )
+
 
     def forward(
         self,
@@ -169,7 +209,74 @@ class Attention(nn.Module):
         sin: torch.Tensor,
         kv_cache: KVCache | None = None,
     ) -> torch.Tensor:
-        raise NotImplementedError("1d Attention.forward")
+
+        B, T_new, _ = x.shape
+        H = self.num_attention_heads
+        H_kv = self.num_key_value_heads
+        D = self.head_dim
+
+        T_past = kv_cache.seq_len if kv_cache is not None else 0
+
+        q = self.q_proj(x).view(B, T_new, H, D)
+        k = self.k_proj(x).view(B, T_new, H_kv, D)
+        v = self.v_proj(x).view(B, T_new, H_kv, D)
+
+        q = self.q_norm(q)
+        k = self.k_norm(k)              
+
+        q = torch.transpose(q, 1, 2)
+        k = torch.transpose(k, 1, 2)     
+        v = torch.transpose(v, 1, 2)
+        
+        q, k = apply_rope(q, k, cos, sin)
+
+        if kv_cache is not None:
+            k, v = kv_cache.update(k,v)
+
+        T_total = T_past + T_new
+
+        k = torch.repeat_interleave(k, self.num_kv_groups, dim=1)
+        v = v.repeat_interleave(self.num_kv_groups, dim=1)
+
+        # order of calculating affinities and qk position doesn't matter 
+        affinities = q @ k.transpose(-2,-1) * (D ** -0.5)
+
+        query_positions = T_past + torch.arange( # get the positions of new queries 
+            T_new,
+            device=x.device
+        )
+
+        key_positions = torch.arange( # need to query up all keys
+            T_total,
+            device=x.device
+        )
+        
+        # casual_mask =  key_positions[None, :] <= query_positions[:, None]
+        causal_mask = torch.tril(
+            torch.ones(
+                    T_total,
+                    T_total,
+                    device=x.device,
+                    dtype=torch.bool,
+            )
+        )[-T_new:]
+
+        masked_affinities = affinities.masked_fill(~causal_mask, float('-inf'))
+
+        wei = F.softmax(masked_affinities, dim=-1)
+
+        out = wei @ v 
+
+        # from B T H D -> transpose 1,2 B H T D -> view B T C
+        out = out.transpose(1, 2).contiguous().view(B, T_new, H * D)
+
+        return self.o_proj(out)
+
+        
+        
+
+    
+        
 
 
 # ---------------------------------------------------------------------------
@@ -183,7 +290,14 @@ class DecoderLayer(nn.Module):
 
     def __init__(self, cfg: Qwen3Config):
         super().__init__()
-        raise NotImplementedError("1e DecoderLayer.__init__")
+
+        self.input_layernorm = RMSNorm(cfg.hidden_size,cfg.rms_norm_eps)
+        
+        self.self_attn = Attention(cfg)
+        
+        self.post_attention_layernorm = RMSNorm(cfg.hidden_size,cfg.rms_norm_eps)
+
+        self.mlp = MLP(cfg.hidden_size, cfg.intermediate_size)
 
     def forward(
         self,
@@ -192,9 +306,11 @@ class DecoderLayer(nn.Module):
         sin: torch.Tensor,
         kv_cache: KVCache | None = None,
     ) -> torch.Tensor:
-        raise NotImplementedError("1e DecoderLayer.forward")
 
+        x = x + self.self_attn(self.input_layernorm(x), cos, sin, kv_cache)
+        x = x + self.mlp(self.post_attention_layernorm(x))
 
+        return x
 # ---------------------------------------------------------------------------
 # 1f. The whole model
 # ---------------------------------------------------------------------------
@@ -203,15 +319,72 @@ class Qwen3Model(nn.Module):
 
     def __init__(self, cfg: Qwen3Config):
         super().__init__()
-        raise NotImplementedError("1f Qwen3Model.__init__")
 
+        self.embed_tokens = nn.Embedding(
+            cfg.vocab_size,
+            cfg.hidden_size
+        )
+
+        self.rotary_emb = RotaryEmbedding(
+            cfg.head_dim,
+            cfg.rope_theta
+        )
+
+        self.layers = nn.ModuleList([
+            DecoderLayer(cfg)
+            for _ in range(cfg.num_hidden_layers)
+        ])
+
+        self.norm = RMSNorm(
+            cfg.hidden_size,
+            cfg.rms_norm_eps
+        )
+
+    def forward(
+    self,
+    input_ids: torch.Tensor,
+    position_ids: torch.Tensor | None = None,
+    kv_caches: list[KVCache] | None = None,
+    ) -> torch.Tensor:
+        """ 
+        position_ids defaults to 0..T-1 (Stage 2: offset by the cache length).
+        kv_caches: one KVCache per layer, or None for a cache-free forward.
+         """
+        
+        B, T = input_ids.shape
+
+        x = self.embed_tokens(input_ids)
+
+        if position_ids is None: 
+            # T is new tokens
+            # past_len = # num of tokens processed before
+            past_len = kv_caches[0].seq_len if kv_caches is not None else 0
+            position_ids = (torch.arange(T, device=input_ids.device) +
+            past_len).unsqueeze(0).expand(B, T)
+            # from T via torcharrange and past_len -> unsqeeuze [1,T]
+            # 1, T -> [B,T]
+
+        cos, sin = self.rotary_emb(position_ids)
+
+        for i, layer in enumerate(self.layers):
+            layer_cache = kv_caches[i] if kv_caches is not None else None
+            x = layer(x, cos, sin, kv_cache=layer_cache)
+
+        return self.norm(x)
 
 class Qwen3ForCausalLM(nn.Module):
     """Names: model (Qwen3Model), lm_head (nn.Linear C -> V, no bias)."""
 
     def __init__(self, cfg: Qwen3Config):
         super().__init__()
-        raise NotImplementedError("1f Qwen3ForCausalLM.__init__")
+
+        self.model = Qwen3Model(cfg)
+        
+        self.lm_head = nn.Linear(
+            cfg.hidden_size,
+            cfg.vocab_size,
+            bias=False
+        )
 
     def forward(
         self,
@@ -219,9 +392,14 @@ class Qwen3ForCausalLM(nn.Module):
         position_ids: torch.Tensor | None = None,
         kv_caches: list[KVCache] | None = None,
     ) -> torch.Tensor:
-        """input_ids [B, T] -> logits [B, T, V].
-
-        position_ids defaults to 0..T-1 (Stage 2: offset by the cache length).
-        kv_caches: one KVCache per layer, or None for a cache-free forward.
         """
-        raise NotImplementedError("1f Qwen3ForCausalLM.forward")
+        input_ids [B, T] -> logits [B, T, V].
+        """
+        
+        x = self.model(input_ids, position_ids, kv_caches)
+        
+        return self.lm_head(x)
+
+
+
+

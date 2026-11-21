@@ -10,7 +10,7 @@ This is a **timeboxed on-ramp** to SGLang contributions (plan: `~/Programming/ML
 
 **Updated 2026-11-10.** Dates and order are owned by `ROADMAP.md`; this file owns stage status.
 - Path: Stage 1 → Stage 2 → Stage 4 on the contiguous cache → one benchmark table → freeze on **2027-02-28**.
-- Stage 3 (paging) is optional, and only if everything else is done before Feb 14.
+- Stage 3 (paging bookkeeping) was optional; un-parked 2026-11-19 because you're ahead of plan. Finish 3b, then Stage 4.
 - The two "Gate: Drill" rows below no longer apply. The stage tests are the gate.
 - fp32 only. There is no bf16 test in `tests/v2`, so ignore the bf16 notes in the table.
 - There are 22 tests: Stage 1 has 12, Stage 2 has 3, Stage 3 has 7.
