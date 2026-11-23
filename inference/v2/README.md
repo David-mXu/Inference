@@ -36,19 +36,17 @@ five planted bugs, so a FAIL means a real bug in your code, not a flaky test.
 
 | Stage | File | Tests / Gate | What you learn & What differentiates it | Done |
 |---|---|---|---|---|
-| 1a RMSNorm | `model.py` | `test_1a_*` (`fp32` + `bf16` upcast) | `x.float().pow(2).mean(-1, keepdim=True)` before `.to(in_dtype) * self.weight` | `[~]` *(2/2 fp32 pass; add bf16 upcast)* |
-| 1b RoPE | `model.py` | `test_1b_*` | position as rotation; HF's half-split convention (also serves as your standalone RoPE drill) | `[ ]` |
-| 1c SwiGLU MLP | `model.py` | `test_1c_*` | gated MLP (`gate_proj`, `up_proj`, `down_proj`) | `[ ]` |
-| **Gate: Drill 11** | `03_transformers/drill11_kv_cache_gqa.py` | **3/3 PASS required before 1d** | isolate GQA (`repeat_interleave`), KV cache append, and rectangular `(T_new, T_total)` mask first | `[ ]` |
-| 1d Attention | `model.py` | `test_1d_*` | 4D batched heads, **GQA**, Qwen3 `q_norm`/`k_norm` (`2048 ≠ 1024`), causal offset mask | `[ ]` |
-| 1e Decoder layer | `model.py` | `test_1e_*` | pre-norm residual | `[ ]` |
-| 1f Full model | `model.py` | `test_1f_*` (`fp32` + `bf16`) | strict weight loading, tied embeddings, greedy decode | `[ ]` |
-| 2 KV cache | `kv_cache.py` + attention | `test_2*` | prefill vs decode; **causal mask offset** by cache length (`tril(diagonal=T_past)`) | `[ ]` |
-| 3 Paged bookkeeping | `kv_cache.py` | `test_3*` + Mini-SGLang PR #80 repro | block allocator, block tables, atomic rollback (`GPUQueue` pattern), `page_size > 1` slot invariant | `[ ]` |
-| ~~3c Paged GPU kernel~~ | *(Cut — 0 ROI vs tutorial clones)* | — | Cut custom PagedAttention gather kernel; use contiguous KV + pure-Python `BlockTable` bookkeeping | `[x] CUT` |
-| **Gate: Drill 12** | `03_transformers/drill12_toy_scheduler.py` | **PASS required before Stage 4** | pure-Python step-level admit/evict state machine without tensor noise | `[ ]` |
-| 4 Continuous batching + v1 EOS fixes | `scheduler.py` / `engine.py` | greedy `bs=8 == bs=1` + EOS tests | step-level admit/evict + fix v1 first-token EOS, padded decode steps, and `completion_tokens` | `[ ]` |
-| 5 B300 Attribution vs SGLang | `benchmarks/` | 3 diagnostic experiments on 1× B300 | **(1) `torch.profiler` + NVTX waterfall vs SGLang**, **(2) Roofline model**, **(3) Block-size sweep (`1,16,64,256`)** | `[ ]` |
+| 1a RMSNorm | `model.py` | `test_1a_*` | `x.float().pow(2).mean(-1, keepdim=True)` before `* self.weight` | `[x]` *(PASS vs Qwen3 weights)* |
+| 1b RoPE | `model.py` | `test_1b_*` | position as rotation; HF's half-split convention (`rotate_half`) | `[x]` *(PASS)* |
+| 1c SwiGLU MLP | `model.py` | `test_1c_*` | gated MLP (`gate_proj`, `up_proj`, `down_proj` with `F.silu`) | `[x]` *(PASS)* |
+| 1d Attention | `model.py` | `test_1d_*` | 4D batched heads, **GQA** (`repeat_interleave`), Qwen3 `q_norm`/`k_norm`, causal offset mask | `[x]` *(PASS)* |
+| 1e Decoder layer | `model.py` | `test_1e_*` | pre-norm residual | `[x]` *(PASS)* |
+| 1f Full model | `model.py` | `test_1f_*` | strict weight loading, tied embeddings, greedy decode | `[x]` *(PASS 12/12)* |
+| 2 KV cache | `kv_cache.py` | `test_2*` | prefill vs decode; causal mask offset by cache length (`tril[-T_new:]`) | `[x]` *(PASS 3/3)* |
+| 3 Paged bookkeeping | `kv_cache.py` | `test_3*` | `BlockAllocator` key pool, `BlockTable` atomic slot mapping (`p // block_size`, `p % block_size`) | `[x]` *(PASS 7/7)* |
+| 4 Continuous batching | `scheduler.py` | `test_4*` | iteration-level admit/evict loop; greedy `bs=8 == bs=1` bit-for-bit equivalence | `[x]` *(PASS 2/2)* |
+
+**Total Suite**: **24/24 PASS** (`uv run pytest tests/v2 -q`).
 
 Stages 3c-5 are deliberately undesigned: their interfaces depend on what you learn in 1-3.
 

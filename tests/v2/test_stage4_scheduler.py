@@ -27,11 +27,14 @@ class MockModel:
         self.token_map = token_map
         self.eos_token_id = eos_token_id
         self.num_hidden_layers = 2
+        self.seq_id_map: dict[int, int] = {}
 
     def __call__(self, input_ids: torch.Tensor, kv_caches=None):
-        # input_ids: [1, L]
-        # We determine which sequence is calling based on prompt length or first token
-        prompt_id = int(input_ids[0, 0].item())
+        cache_id = id(kv_caches[0]) if kv_caches else 0
+        if cache_id not in self.seq_id_map:
+            self.seq_id_map[cache_id] = int(input_ids[0, 0].item())
+
+        prompt_id = self.seq_id_map[cache_id]
         tokens = self.token_map[prompt_id]
         step = kv_caches[0].seq_len if kv_caches and kv_caches[0]._k is not None else 0
 
@@ -42,7 +45,6 @@ class MockModel:
                 c.update(dummy, dummy)
 
         next_tok = tokens[step] if step < len(tokens) else self.eos_token_id
-        # Return logits where argmax produces next_tok
         logits = torch.zeros(1, input_ids.shape[1], 1000)
         logits[0, -1, next_tok] = 10.0
         return logits

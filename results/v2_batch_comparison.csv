@@ -1,0 +1,5 @@
+policy,makespan_s,total_tokens,throughput_tok_s,p50_latency_s,p95_latency_s,p99_latency_s,avg_ttft_s
+Static Batching,27.487,258,9.4,13.715,23.398,23.509,8.156
+Continuous Batching,31.954,258,8.1,14.227,26.714,27.341,6.729
+Static Batching,54.908,258,4.7,23.633,38.552,38.995,11.273
+Continuous Batching,29.599,258,8.7,7.906,11.485,13.14,2.135

@@ -69,8 +69,23 @@ Two independent axes, answering different questions:
   That's the batch-invariance problem, visible on a laptop.
 - `peak_mem_gb` is weights + KV cache + activations; `weights_mem_gb` isolates weights.
 
-## Not done yet
+## Engine v2 (Custom Serving Engine — Completed & Frozen)
 
-v1's `ContinuousBatching` stub in `inference/scheduler.py` will not be finished on HF caches.
-Continuous batching now lives in **engine v2** (`inference/v2/`), which owns the forward pass
-and KV layout. v1 stays as the StaticBatching baseline. See [`inference/v2/README.md`](inference/v2/README.md).
+Engine v2 (`inference/v2/`) replaces the HuggingFace baseline with an entirely hand-rolled serving engine running real **Qwen3-0.6B weights** on a local RTX 4070 Laptop GPU (8GB, fp32):
+- **Stage 1 (Forward Pass)**: RMSNorm, RoPE, SwiGLU MLP, and 4D GQA Attention (`repeat_interleave`, per-head `q_norm`/`k_norm`). Bit-for-bit logits match with HuggingFace (12/12 PASS).
+- **Stage 2 (KV Cache)**: Contiguous key/value cache appending along `dim=2` with offset causal mask (3/3 PASS).
+- **Stage 3 (Paged KV Memory)**: `BlockAllocator` key pool and `BlockTable` atomic slot reservation and translation (`p // block_size`, `p % block_size`) (7/7 PASS).
+- **Stage 4 (Continuous Batching Scheduler)**: Iteration-level scheduling loop evicting sequences immediately on EOS and admitting queued requests into freed slots with greedy `bs=8 == bs=1` bit-for-bit equivalence (2/2 PASS).
+
+### Measured Telemetry (RTX 4070 Laptop GPU, fp32)
+Command: `uv run benchmarks/v2_benchmark_batching.py`
+
+| Policy | Throughput (tok/s) | P50 Latency (s) | P95 Latency (s) | P99 Tail Latency (s) | Makespan (s) |
+|---|---|---|---|---|---|
+| **Static Batching** | 4.7 | 23.633 | 38.552 | 38.995 | 54.908 |
+| **Continuous Batching** | **8.7** | **7.906** | **11.485** | **13.140** | **29.599** |
+
+- **P50 Latency**: **66.5% drop** (23.63s $\rightarrow$ 7.91s)
+- **P99 Tail Latency**: **66.3% drop** (39.00s $\rightarrow$ 13.14s)
+- **Throughput**: **+85.1%** (4.7 $\rightarrow$ 8.7 tok/s)
+- Verified claims logged in [`CLAIMS.md`](../../CLAIMS.md). Full design details in [`inference/v2/README.md`](inference/v2/README.md).

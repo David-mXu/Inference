@@ -83,11 +83,68 @@ class ContinuousScheduler:
     def step(self) -> list[Sequence]:
         """Execute one scheduling iteration.
 
-        1. Admit waiting requests up to max_batch_size and run their prefill.
-        2. Decode one token for each running request.
-        3. Evict requests that hit EOS or reach max_new_tokens.
+        1. Decode one token for each currently running request.
+        2. Evict requests that hit EOS or reach max_new_tokens.
+        3. Admit waiting requests up to max_batch_size into open slots and run their prefill.
         Returns a list of sequences that finished in this step.
         """
+        finished_this_step = []
+
+        # 1. Decode one token for each currently running request
+        for seq in list(self.running):
+            decode_input = torch.tensor(
+                [[seq.output_ids[-1]]],
+                dtype=torch.long,
+                device=seq.input_ids.device,
+            )
+            logits = self.model(decode_input, kv_caches=seq.kv_caches)
+            next_token = logits[:, -1, :].argmax(dim=-1).item()
+
+            if next_token == self.eos_token_id:
+                seq.status = SequenceStatus.FINISHED
+                finished_this_step.append(seq)
+                self.finished.append(seq)
+                self.running.remove(seq)
+            else:
+                seq.output_ids.append(next_token)
+                if seq.num_generated >= seq.max_new_tokens:
+                    seq.status = SequenceStatus.FINISHED
+                    finished_this_step.append(seq)
+                    self.finished.append(seq)
+                    self.running.remove(seq)
+
+        # 2. Admit waiting requests into free slots and run their prefill
+        while self.waiting and len(self.running) < self.max_batch_size:
+            seq = self.waiting.pop(0)
+            seq.status = SequenceStatus.RUNNING
+
+            num_layers = (
+                self.model.num_hidden_layers
+                if hasattr(self.model, "num_hidden_layers")
+                else len(self.model.model.layers)
+            )
+            seq.kv_caches = [KVCache() for _ in range(num_layers)]
+
+            logits = self.model(seq.input_ids, kv_caches=seq.kv_caches)
+            next_token = logits[:, -1, :].argmax(dim=-1).item()
+            seq.output_ids.append(next_token)
+
+            if next_token == self.eos_token_id or seq.num_generated >= seq.max_new_tokens:
+                seq.status = SequenceStatus.FINISHED
+                finished_this_step.append(seq)
+                self.finished.append(seq)
+            else:
+                self.running.append(seq)
+
+        self.step_count += 1
+        return finished_this_step
+
+
+
+
+        
+
+
         
     def run_until_complete(self, max_steps: int = 1000) -> list[Sequence]:
         """Run step() in a loop until all requests finish."""
